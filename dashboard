@@ -206,6 +206,18 @@ tailscale_info() {
   fallback "$value" ""
 }
 
+tmux_info() {
+  local value=""
+
+  if ! have_cmd tmux; then
+    return
+  fi
+
+  value=$(tmux ls 2>/dev/null | sed 's/: / · /')
+
+  fallback "$value" ""
+}
+
 git_info() {
   local branch=""
   local marker=""
@@ -405,6 +417,26 @@ dashboard_line() {
   printf '%s %b%-*s%b %b%s%b\n' "$icon" "$DIM" "$label_width" "$label" "$RESET" "$color" "$(trim_text "$value" "$value_width")" "$RESET"
 }
 
+tmux_dashboard_line() {
+  local value="$1"
+  local line
+  local width
+  local value_width
+
+  [[ -n "$value" ]] || return
+
+  width=$(terminal_width)
+  value_width=$(( width - 13 ))
+  if (( value_width < 8 )); then
+    value_width=8
+  fi
+
+  printf '%s %b%-9s%b\n' "🧵" "$DIM" "Tmux" "$RESET"
+  while IFS= read -r line; do
+    printf '%12s%b%s%b\n' "" "$WHITE" "$(trim_text "$line" "$value_width")" "$RESET"
+  done <<< "$value"
+}
+
 print_dashboard() {
   local width
   local battery
@@ -418,6 +450,7 @@ print_dashboard() {
   local firewall_color
   local snapshot
   local tailscale
+  local tmux
 
   width=$(terminal_width)
   battery=$(battery_info)
@@ -431,6 +464,7 @@ print_dashboard() {
   git_color="$WHITE"
   snapshot=$(format_snapshot_date "$(timeshift_info)")
   tailscale=$(tailscale_info)
+  tmux=$(tmux_info)
 
   if home_is_separate_partition; then
     disk_home=$(disk_row /home)
@@ -467,6 +501,7 @@ print_dashboard() {
   dashboard_line "🛰" "Tailscale" "$tailscale"
   dashboard_line "🐙" "Git" "$git" "$git_color"
   dashboard_line "☁" "Snapshot" "$snapshot"
+  tmux_dashboard_line "$tmux"
   printf '\n'
 }
 
